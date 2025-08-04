@@ -1,0 +1,711 @@
+{
+  "project_info": {
+    "name": "Sistem Informasi LPPM",
+    "description": "Platform digital terintegrasi untuk mengelola penelitian dan pengabdian masyarakat",
+    "version": "1.0.0",
+    "framework": "Laravel 12",
+    "admin_panel": "Filament 3.x",
+    "database": "MySQL 8.0+",
+    "php_version": "8.3+",
+    "updated": "Complete implementation covering all project scope requirements"
+  },
+  
+  "project_structure": {
+    "modules": [
+      {
+        "name": "Auth & User Management",
+        "path": "app/Filament/Resources/UserResource.php",
+        "models": ["User", "Role", "Permission"],
+        "description": "Manajemen pengguna dengan role-based access control"
+      },
+      {
+        "name": "Proposal Management", 
+        "path": "app/Filament/Resources/ProposalResource.php",
+        "models": ["Proposal", "ProposalTeam", "ProposalDocument"],
+        "description": "Pengelolaan pengajuan dan review proposal penelitian"
+      },
+      {
+        "name": "Research Management",
+        "path": "app/Filament/Resources/ResearchResource.php", 
+        "models": ["Research", "ResearchProgress", "ResearchOutput"],
+        "description": "Monitoring dan tracking pelaksanaan penelitian"
+      },
+      {
+        "name": "Community Service Management",
+        "path": "app/Filament/Resources/CommunityServiceResource.php",
+        "models": ["CommunityService", "CommunityServiceTeam", "CommunityServiceOutput"],
+        "description": "Pengelolaan pengabdian kepada masyarakat (25 kegiatan/tahun)"
+      },
+      {
+        "name": "Mandatory Research Tracking",
+        "path": "app/Filament/Resources/MandatoryResearchResource.php",
+        "models": ["MandatoryResearch", "DosenComplianceReport"],
+        "description": "Tracking kewajiban penelitian dosen (hibah internal/mandiri)"
+      },
+      {
+        "name": "Review System",
+        "path": "app/Filament/Resources/ReviewResource.php",
+        "models": ["Review", "Reviewer", "ReviewCriteria"],
+        "description": "Sistem review dan evaluasi proposal"
+      },
+      {
+        "name": "Publication Management",
+        "path": "app/Filament/Resources/PublicationResource.php",
+        "models": ["Publication", "PublicationSupport"],
+        "description": "Manajemen luaran dan publikasi penelitian"
+      },
+      {
+        "name": "Seminar & Presentation",
+        "path": "app/Filament/Resources/SeminarResource.php",
+        "models": ["Seminar", "SeminarAttendance"],
+        "description": "Seminar hasil penelitian wajib di akhir periode"
+      },
+      {
+        "name": "Monitoring & Evaluation",
+        "path": "app/Filament/Resources/MonitoringResource.php",
+        "models": ["MonitoringSchedule", "MonitoringReport"],
+        "description": "Evaluasi berkala setiap 2 bulan"
+      },
+      {
+        "name": "Integration & Reporting",
+        "path": "app/Filament/Resources/ReportResource.php",
+        "models": ["Report", "LpmIntegration", "AccreditationData"],
+        "description": "Integrasi dengan LPM dan sistem pelaporan komprehensif"
+      }
+    ]
+  },
+
+  "database_schema": {
+    "users_table": {
+      "fields": [
+        "id (bigint, primary key)",
+        "name (varchar 255)",
+        "email (varchar 255, unique)",
+        "email_verified_at (timestamp)",
+        "password (varchar 255)",
+        "nidn (varchar 20, unique)",
+        "jabatan_fungsional (enum: asisten_ahli, lektor, lektor_kepala, guru_besar)",
+        "bidang_keilmuan (enum: pendidikan_islam, studi_islam, mpi, hukum_ekonomi_syariah, alquran_tafsir)",
+        "status (enum: aktif, non_aktif)",
+        "is_dosen_tetap (boolean)",
+        "annual_research_completed (boolean default false)",
+        "last_research_year (year)",
+        "created_at (timestamp)",
+        "updated_at (timestamp)"
+      ],
+      "indexes": ["email", "nidn", "jabatan_fungsional", "annual_research_completed"]
+    },
+
+    "proposals_table": {
+      "fields": [
+        "id (bigint, primary key)",
+        "title (varchar 500)",
+        "scheme (enum: dasar, terapan, pengembangan, kolaboratif)",
+        "background (text)",
+        "problem_formulation (text)",
+        "methodology (text)",
+        "budget (decimal 15,2)",
+        "timeline (json)",
+        "status (enum: draft, submitted, under_review, approved, rejected)",
+        "submission_year (year)",
+        "registration_period_valid (boolean default true)",
+        "ketua_id (bigint, foreign key to users)",
+        "submitted_at (timestamp)",
+        "approved_at (timestamp)",
+        "created_at (timestamp)",
+        "updated_at (timestamp)"
+      ],
+      "relationships": [
+        "belongsTo User (ketua)",
+        "hasMany ProposalTeam",
+        "hasMany ProposalDocument",
+        "hasMany Review"
+      ],
+      "constraints": [
+        "submission only allowed in February",
+        "max 25 approved proposals per year"
+      ]
+    },
+
+    "researches_table": {
+      "fields": [
+        "id (bigint, primary key)",
+        "proposal_id (bigint, foreign key)",
+        "type (enum: hibah_internal, mandiri)",
+        "contract_number (varchar 100, unique)",
+        "start_date (date)",
+        "end_date (date)",
+        "status (enum: active, completed, cancelled, overdue)",
+        "progress_percentage (tinyint)",
+        "fund_disbursement_1 (decimal 15,2)",
+        "fund_disbursement_2 (decimal 15,2)",
+        "fund_disbursement_3 (decimal 15,2)",
+        "disbursement_1_date (date)",
+        "disbursement_2_date (date)",
+        "disbursement_3_date (date)",
+        "output_deadline (date)",
+        "output_submitted (boolean default false)",
+        "seminar_completed (boolean default false)",
+        "created_at (timestamp)",
+        "updated_at (timestamp)"
+      ],
+      "business_rules": [
+        "hibah_internal: full workflow required",
+        "mandiri: only activity reporting required",
+        "output deadline: 6 months post completion",
+        "seminar: mandatory at end of period"
+      ]
+    },
+
+    "community_services_table": {
+      "fields": [
+        "id (bigint, primary key)",
+        "title (varchar 500)",
+        "location (varchar 255)",
+        "target_audience (varchar 255)",
+        "participant_count (integer)",
+        "implementation_method (text)",
+        "expected_impact (text)",
+        "budget (decimal 15,2)",
+        "start_date (date)",
+        "end_date (date)",
+        "status (enum: planned, ongoing, completed, cancelled)",
+        "ketua_id (bigint, foreign key to users)",
+        "submission_year (year)",
+        "created_at (timestamp)",
+        "updated_at (timestamp)"
+      ],
+      "constraints": [
+        "max 25 community services per year",
+        "mandatory for all dosen tetap annually"
+      ]
+    },
+
+    "community_service_teams_table": {
+      "fields": [
+        "id (bigint, primary key)",
+        "community_service_id (bigint, foreign key)",
+        "user_id (bigint, foreign key)",
+        "role (enum: ketua, anggota)",
+        "status (enum: active, inactive)",
+        "created_at (timestamp)",
+        "updated_at (timestamp)"
+      ],
+      "constraints": [
+        "unique(community_service_id, user_id)",
+        "max 4 members per community service"
+      ]
+    },
+
+    "mandatory_research_tracking_table": {
+      "fields": [
+        "id (bigint, primary key)",
+        "user_id (bigint, foreign key)",
+        "academic_year (varchar 9)",
+        "research_type (enum: hibah_internal, mandiri, none)",
+        "research_id (bigint, foreign key, nullable)",
+        "community_service_id (bigint, foreign key, nullable)",
+        "compliance_status (enum: compliant, non_compliant, partial)",
+        "notes (text)",
+        "reminder_sent (boolean default false)",
+        "penalty_applied (boolean default false)",
+        "created_at (timestamp)",
+        "updated_at (timestamp)"
+      ],
+      "business_rules": [
+        "all dosen tetap must complete annually",
+        "can choose hibah_internal OR mandiri",
+        "non-compliance blocks new submissions"
+      ]
+    },
+
+    "seminars_table": {
+      "fields": [
+        "id (bigint, primary key)",
+        "research_id (bigint, foreign key)",
+        "title (varchar 500)",
+        "seminar_date (datetime)",
+        "location (varchar 255)",
+        "presentation_file (varchar 500)",
+        "attendance_count (integer)",
+        "status (enum: scheduled, completed, cancelled)",
+        "moderator (varchar 255)",
+        "notes (text)",
+        "created_at (timestamp)",
+        "updated_at (timestamp)"
+      ],
+      "constraints": [
+        "mandatory for all completed research",
+        "must be scheduled before final disbursement"
+      ]
+    },
+
+    "seminar_attendances_table": {
+      "fields": [
+        "id (bigint, primary key)",
+        "seminar_id (bigint, foreign key)",
+        "attendee_name (varchar 255)",
+        "attendee_email (varchar 255)",
+        "attendee_type (enum: dosen, mahasiswa, external)",
+        "check_in_time (datetime)",
+        "created_at (timestamp)"
+      ]
+    },
+
+    "monitoring_schedules_table": {
+      "fields": [
+        "id (bigint, primary key)",
+        "research_id (bigint, foreign key)",
+        "community_service_id (bigint, foreign key, nullable)",
+        "monitoring_date (date)",
+        "monitoring_type (enum: progress_check, milestone_review, final_evaluation)",
+        "status (enum: scheduled, completed, overdue)",
+        "evaluator_id (bigint, foreign key to users)",
+        "notes (text)",
+        "score (decimal 5,2)",
+        "recommendations (text)",
+        "created_at (timestamp)",
+        "updated_at (timestamp)"
+      ],
+      "schedule": "every 2 months during research period"
+    },
+
+    "publications_table": {
+      "fields": [
+        "id (bigint, primary key)",
+        "research_id (bigint, foreign key)",
+        "community_service_id (bigint, foreign key, nullable)",
+        "type (enum: jurnal, buku, hki, produk)",
+        "title (varchar 500)",
+        "journal_name (varchar 255)",
+        "sinta_rank (enum: sinta_1, sinta_2, sinta_3, sinta_4, sinta_5, sinta_6)",
+        "isbn (varchar 50)",
+        "doi (varchar 100)",
+        "publication_date (date)",
+        "status (enum: submitted, published, in_process)",
+        "support_amount (decimal 15,2)",
+        "deadline_date (date)",
+        "is_overdue (boolean default false)",
+        "created_at (timestamp)",
+        "updated_at (timestamp)"
+      ],
+      "business_rules": [
+        "output deadline: 6 months post research completion",
+        "support available for Sinta 1-2 journals",
+        "overdue outputs block new proposals"
+      ]
+    },
+
+    "lpm_integration_logs_table": {
+      "fields": [
+        "id (bigint, primary key)",
+        "sync_type (enum: research_data, publication_data, compliance_report)",
+        "data_payload (json)",
+        "sync_status (enum: pending, success, failed, retry)",
+        "response_data (json)",
+        "error_message (text)",
+        "sync_date (datetime)",
+        "retry_count (tinyint default 0)",
+        "created_at (timestamp)"
+      ]
+    },
+
+    "accreditation_data_table": {
+      "fields": [
+        "id (bigint, primary key)",
+        "academic_year (varchar 9)",
+        "total_research_completed (integer)",
+        "total_community_service_completed (integer)",
+        "total_publications (integer)",
+        "sinta_1_2_publications (integer)",
+        "budget_utilization_percentage (decimal 5,2)",
+        "dosen_compliance_percentage (decimal 5,2)",
+        "generated_date (date)",
+        "exported_to_lpm (boolean default false)",
+        "created_at (timestamp)"
+      ]
+    }
+  },
+
+  "filament_resources": {
+    "UserResource": {
+      "file_path": "app/Filament/Resources/UserResource.php",
+      "features": [
+        "CRUD operations for users",
+        "Role assignment",
+        "NIDN validation",
+        "Annual research compliance tracking",
+        "Research history dashboard"
+      ],
+      "form_fields": [
+        "TextInput::make('name')",
+        "TextInput::make('email')",
+        "TextInput::make('nidn')",
+        "Select::make('jabatan_fungsional')",
+        "Select::make('bidang_keilmuan')",
+        "Toggle::make('is_dosen_tetap')"
+      ],
+      "custom_pages": [
+        "DosenComplianceReport",
+        "ResearchHistoryPage"
+      ]
+    },
+
+    "ProposalResource": {
+      "file_path": "app/Filament/Resources/ProposalResource.php",
+      "features": [
+        "February-only submission validation",
+        "Annual quota monitoring (25 max)",
+        "Team composition validation (max 4)",
+        "Eligibility checking (dosen tetap as ketua)",
+        "Document upload management"
+      ],
+      "custom_validations": [
+        "FebruarySubmissionRule",
+        "AnnualQuotaRule", 
+        "EligibilityRule",
+        "TeamCompositionRule"
+      ]
+    },
+
+    "ResearchResource": {
+      "file_path": "app/Filament/Resources/ResearchResource.php",
+      "features": [
+        "Hibah internal vs mandiri differentiation",
+        "Timeline tracking (5-6 months)",
+        "Fund disbursement workflow (50%-25%-25%)",
+        "Output deadline monitoring (6 months)",
+        "Seminar requirement tracking"
+      ],
+      "workflows": [
+        "HibahInternalWorkflow",
+        "MandiriResearchWorkflow"
+      ]
+    },
+
+    "CommunityServiceResource": {
+      "file_path": "app/Filament/Resources/CommunityServiceResource.php",
+      "features": [
+        "Community service management (25 max/year)",
+        "Location and audience tracking",
+        "Impact assessment",
+        "Team management",
+        "Compliance with annual requirement"
+      ],
+      "form_sections": [
+        "Basic Information",
+        "Implementation Details", 
+        "Team Members",
+        "Expected Impact"
+      ]
+    },
+
+    "MandatoryResearchResource": {
+      "file_path": "app/Filament/Resources/MandatoryResearchResource.php",
+      "features": [
+        "Annual compliance tracking per dosen",
+        "Choice between hibah internal/mandiri",
+        "Penalty system for non-compliance",
+        "Automated reminder system",
+        "Compliance reporting dashboard"
+      ],
+      "widgets": [
+        "ComplianceOverviewWidget",
+        "NonCompliantDosenAlert"
+      ]
+    },
+
+    "SeminarResource": {
+      "file_path": "app/Filament/Resources/SeminarResource.php",
+      "features": [
+        "Mandatory seminar scheduling",
+        "Attendance tracking",
+        "Presentation file upload",
+        "Integration with research completion",
+        "Certificate generation"
+      ]
+    },
+
+    "MonitoringResource": {
+      "file_path": "app/Filament/Resources/MonitoringResource.php",
+      "features": [
+        "2-monthly evaluation scheduling",
+        "Progress assessment forms",
+        "Evaluator assignment",
+        "Automated reminder system",
+        "Performance analytics"
+      ]
+    }
+  },
+
+  "business_rules_implementation": {
+    "registration_period_constraint": {
+      "rule": "Proposal submission only in February",
+      "implementation": "Custom validation rule + UI blocking",
+      "code": "Rule::when(now()->month !== 2, function() { return 'Submission only allowed in February'; })"
+    },
+
+    "annual_quotas": {
+      "research_quota": "25 hibah internal per year",
+      "community_service_quota": "25 pengabdian per year", 
+      "implementation": "Counter middleware + validation",
+      "tracking": "Real-time quota dashboard"
+    },
+
+    "mandatory_compliance": {
+      "rule": "All dosen tetap must do research + community service annually",
+      "options": ["hibah_internal + pengabdian", "mandiri + pengabdian"],
+      "enforcement": "Block new submissions if previous year incomplete",
+      "monitoring": "Monthly compliance reports"
+    },
+
+    "output_deadline_enforcement": {
+      "deadline": "6 months after research completion",
+      "penalties": [
+        "Reminder emails (30, 15, 7 days before)",
+        "Block new proposal submissions if overdue",
+        "Compliance report to management"
+      ],
+      "implementation": "Scheduled jobs + event listeners"
+    },
+
+    "fund_disbursement_workflow": {
+      "schedule": "50% after contract, 25% after progress report, 25% after outputs + seminar",
+      "validation": "Each disbursement requires milestone completion",
+      "automation": "Status-based disbursement triggers"
+    }
+  },
+
+  "integration_specifications": {
+    "lpm_integration": {
+      "purpose": "Replace manual reporting with automated data sync",
+      "method": "RESTful API with OAuth 2.0 authentication",
+      "sync_frequency": "Daily for critical data, weekly for reports",
+      "data_endpoints": [
+        {
+          "endpoint": "/api/research-summary",
+          "data": "Research count, status, budget utilization",
+          "format": "JSON with standardized field mapping"
+        },
+        {
+          "endpoint": "/api/publication-report", 
+          "data": "Publications by type, SINTA ranking, target achievement",
+          "format": "JSON with publication metadata"
+        },
+        {
+          "endpoint": "/api/compliance-report",
+          "data": "Dosen research compliance, timeline adherence",
+          "format": "JSON with compliance metrics"
+        },
+        {
+          "endpoint": "/api/accreditation-data",
+          "data": "Annual aggregated data for accreditation",
+          "format": "Structured JSON for direct LPM consumption"
+        }
+      ],
+      "error_handling": {
+        "retry_mechanism": "Exponential backoff (1, 2, 4, 8 minutes)",
+        "fallback": "Queue failed syncs for manual review",
+        "logging": "Comprehensive sync logs with error details",
+        "monitoring": "Real-time sync status dashboard"
+      },
+      "security": {
+        "authentication": "OAuth 2.0 with refresh tokens",
+        "data_encryption": "TLS 1.3 for transmission",
+        "access_control": "IP whitelisting + API rate limiting"
+      }
+    }
+  },
+
+  "dashboard_enhancements": {
+    "admin_dashboard": [
+      {
+        "name": "Quota Monitoring",
+        "type": "StatsOverviewWidget",
+        "metrics": [
+          "Research Quota (25): Used/Remaining",
+          "Community Service Quota (25): Used/Remaining", 
+          "Publication Target (40): Achieved/Remaining"
+        ]
+      },
+      {
+        "name": "Compliance Overview",
+        "type": "ChartWidget",
+        "data": "Dosen compliance by department/field"
+      },
+      {
+        "name": "Timeline Alerts",
+        "type": "AlertWidget",
+        "alerts": [
+          "Overdue outputs",
+          "Upcoming deadlines",
+          "Missing seminar schedules"
+        ]
+      },
+      {
+        "name": "LPM Integration Status",
+        "type": "StatusWidget",
+        "indicators": ["Last sync time", "Sync errors", "Data completeness"]
+      }
+    ],
+
+    "researcher_dashboard": [
+      {
+        "name": "Annual Compliance Status",
+        "type": "ProgressWidget",
+        "data": "Research + Community Service completion status"
+      },
+      {
+        "name": "My Active Projects",
+        "type": "TableWidget",
+        "columns": ["Project", "Type", "Status", "Deadline", "Next Action"]
+      },
+      {
+        "name": "Output Deadlines",
+        "type": "TimelineWidget",
+        "data": "Upcoming publication/output deadlines"
+      }
+    ],
+
+    "lppm_admin_dashboard": [
+      {
+        "name": "Registration Period Control",
+        "type": "ControlWidget", 
+        "functions": ["Open/Close February registration", "Quota management"]
+      },
+      {
+        "name": "Review Assignment",
+        "type": "WorkflowWidget",
+        "data": "Pending proposals, reviewer availability"
+      },
+      {
+        "name": "Budget Tracking",
+        "type": "FinancialWidget",
+        "metrics": ["Allocated", "Disbursed", "Remaining", "By scheme"]
+      }
+    ]
+  },
+
+  "enhanced_features": {
+    "automated_reminders": {
+      "types": [
+        "Registration period opening (January notification)",
+        "Output deadline approaching (30, 15, 7 days)",
+        "Seminar scheduling required",
+        "Monitoring evaluation due",
+        "Annual compliance incomplete"
+      ],
+      "channels": ["Email", "In-app notifications", "Dashboard alerts"],
+      "customization": "User preference settings"
+    },
+
+    "report_generation": {
+      "standard_reports": [
+        "Monthly research progress",
+        "Annual compliance summary", 
+        "Budget utilization by scheme",
+        "Publication success rate",
+        "LPM accreditation data"
+      ],
+      "custom_reports": "Query builder for ad-hoc reporting",
+      "export_formats": ["PDF", "Excel", "JSON", "CSV"]
+    },
+
+    "audit_trail": {
+      "tracked_events": [
+        "Proposal submissions",
+        "Status changes",
+        "Fund disbursements",
+        "Document uploads",
+        "User actions"
+      ],
+      "retention": "7 years for compliance",
+      "search": "Full-text search with filters"
+    }
+  },
+
+  "testing_enhancements": {
+    "business_rule_tests": [
+      "February-only submission validation",
+      "Annual quota enforcement",
+      "Mandatory compliance tracking", 
+      "Output deadline management",
+      "Fund disbursement workflow"
+    ],
+    "integration_tests": [
+      "LPM API connectivity",
+      "Data synchronization accuracy",
+      "Error handling and retry logic",
+      "Authentication flow"
+    ],
+    "performance_tests": [
+      "Dashboard load times with large datasets",
+      "File upload performance",
+      "Concurrent user handling",
+      "Database query optimization"
+    ]
+  },
+
+  "deployment_additions": {
+    "monitoring_setup": [
+      "Application performance monitoring (APM)",
+      "Database performance tracking",
+      "API response time monitoring", 
+      "Error rate alerting",
+      "Resource utilization tracking"
+    ],
+    "backup_strategy": [
+      "Daily database backups",
+      "File storage backups", 
+      "Configuration backups",
+      "Point-in-time recovery capability"
+    ],
+    "security_hardening": [
+      "Web application firewall (WAF)",
+      "Rate limiting implementation",
+      "SQL injection prevention",
+      "File upload security scanning",
+      "Session security configuration"
+    ]
+  },
+
+  "maintenance_enhancements": {
+    "automated_tasks": [
+      "Quota reset at year end",
+      "Compliance status updates",
+      "Deadline notifications",
+      "LPM data synchronization",
+      "Performance optimization"
+    ],
+    "health_checks": [
+      "Database connectivity",
+      "File system permissions",
+      "External API availability",
+      "Queue processing status",
+      "Backup completion verification"
+    ]
+  },
+
+  "implementation_timeline": {
+    "phase_1": {
+      "duration": "4 weeks",
+      "scope": "Core research management + basic community service",
+      "deliverables": ["User management", "Proposal system", "Basic research tracking"]
+    },
+    "phase_2": {
+      "duration": "3 weeks", 
+      "scope": "Enhanced features + compliance tracking",
+      "deliverables": ["Mandatory research tracking", "Seminar management", "Monitoring system"]
+    },
+    "phase_3": {
+      "duration": "3 weeks",
+      "scope": "Integration + advanced features", 
+      "deliverables": ["LPM integration", "Advanced reporting", "Automated workflows"]
+    },
+    "phase_4": {
+      "duration": "2 weeks",
+      "scope": "Testing + deployment preparation",
+      "deliverables": ["Comprehensive testing", "Security hardening", "Documentation"]
+    }
+  }
+}
